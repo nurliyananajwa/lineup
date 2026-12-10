@@ -1,0 +1,23 @@
+name: Resolve QA dependency lockfile
+
+on:
+  push:
+    branches: ['fix/qa-dependency-accessibility-20261210']
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Refresh affected dependency resolutions
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          git diff -- package-lock.json
+          node -e 'const p=require("./package-lock.json").packages; for (const [k,v] of Object.entries(p)) if(k.endsWith("/cross-spawn")||k.endsWith("/minimatch")) console.log("QA_LOCK_ENTRY "+JSON.stringify([k,v]))'
