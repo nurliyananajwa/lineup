@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
 
 const base = process.env.LINEUP_PREVIEW_TEST_URL
 if (process.env.LINEUP_LOCAL_E2E !== '1' || !base || !['localhost', '127.0.0.1'].includes(new URL(base).hostname)) throw new Error('Development preview checks require an explicit loopback test URL.')
@@ -14,6 +15,28 @@ page.on('console', message => {
     if (!message.text().startsWith('Failed to load resource:')) errors.push(message.text())
   }
 })
+async function assertDashboardAccessibility(role) {
+  await page.locator('.events-table .event-name-cell p').first().waitFor()
+  const accountMenu = page.locator('.workspace-toolbar-account summary')
+  await accountMenu.waitFor()
+  assert.match(await accountMenu.ariaSnapshot(), new RegExp(`Alex Morgan ${role} account menu`))
+  if (!await page.evaluate(() => Boolean(window.axe))) {
+    await page.addScriptTag({ path: fileURLToPath(import.meta.resolve('axe-core/axe.min.js')) })
+  }
+  const violations = await page.evaluate(async () => {
+    await document.fonts.ready
+    const result = await window.axe.run(document, {
+      runOnly: { type: 'rule', values: ['color-contrast', 'label-content-name-mismatch'] },
+    })
+    return result.violations.map(({ id, nodes }) => ({
+      id,
+      nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
+    }))
+  })
+  assert.deepEqual(violations, [], `${role} dashboard accessibility: ${JSON.stringify(violations)}`)
+  console.log(`PASS ${role} dashboard contrast and accessible labels`)
+}
+
 try {
   const production = await page.request.get('http://localhost:3001/dev-preview')
   assert.equal(production.status(), 404, 'Production must not expose the development preview')
@@ -101,6 +124,7 @@ try {
   await page.getByRole('link', { name: 'Preview without an account', exact: false }).click()
   await page.getByRole('region', { name: 'Development preview', exact: true }).waitFor()
   assert.equal(await page.getByTestId('metric-ticket').textContent(), '72')
+  await assertDashboardAccessibility('Event organiser')
   const pending = page.getByRole('region', { name: 'Pending review', exact: true })
   assert.ok(await pending.evaluate(node => Boolean(node.closest('.workspace-priorities')?.nextElementSibling?.classList.contains('dashboard-columns'))))
   const summaryBox = await page.getByRole('region', { name: 'Event summary', exact: true }).boundingBox()
@@ -159,6 +183,7 @@ try {
   await page.getByRole('navigation', { name: 'Preview role', exact: true }).getByRole('link', { name: 'Admin', exact: true }).click()
   await page.getByRole('link', { name: 'Review events', exact: false }).first().waitFor()
   assert.equal(await page.getByRole('navigation', { name: 'Preview role' }).getByRole('link', { name: 'Admin', exact: true }).getAttribute('aria-current'), 'page')
+  await assertDashboardAccessibility('Administrator')
   await page.getByRole('region', { name: 'Approval queue' }).getByRole('link', { name: 'Show pending events' }).click()
   assert.equal(await page.getByRole('button', { name: 'Pending', exact: true }).getAttribute('aria-pressed'), 'true')
   await page.getByRole('button', { name: 'All events', exact: true }).click()

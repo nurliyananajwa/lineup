@@ -1147,7 +1147,7 @@
   margin: 3px 0 0;
   overflow-wrap: anywhere;
   font-size: 11px;
-  color: #7e7489;
+  color: var(--ws-muted);
 }
 
 .event-name-cell p.event-review-note {

@@ -107,6 +107,8 @@ function WorkspaceToolbar({ profile, pathname, today, preview, openNavigation }:
   const router = useRouter()
   const search = useRef<HTMLDialogElement>(null)
   const [query, setQuery] = useState('')
+  const accountName = profile.name || 'Your account'
+  const accountRole = profile.role === 'admin' ? 'Administrator' : 'Event organiser'
   const destinations = workspaceLinks(profile, pathname, preview)
   if (profile.role === 'organizer') destinations.push({ label: 'Create event', href: '/organizer/events/new', icon: 'plus' })
   destinations.push({ label: 'Public events', href: '/', icon: 'external-link' })
@@ -144,9 +146,9 @@ function WorkspaceToolbar({ profile, pathname, today, preview, openNavigation }:
               event.currentTarget.querySelector('summary')?.focus()
             }
           }}>
-          <summary aria-label="Account menu">
+          <summary aria-label={`${accountName} ${accountRole} account menu`}>
             <span className="workspace-avatar toolbar-avatar" aria-hidden="true">{initialsFor(profile)}</span>
-            <span className="workspace-toolbar-identity"><strong>{profile.name || 'Your account'}</strong><span>{profile.role === 'admin' ? 'Administrator' : 'Event organiser'}</span></span>
+            <span className="workspace-toolbar-identity"><strong>{accountName}</strong><span>{accountRole}</span></span>
             <Icon name="chevron-right" className="workspace-account-chevron" />
           </summary>
           <div className="workspace-toolbar-account-panel"><WorkspaceExit preview={preview} /></div>
