@@ -19,7 +19,23 @@ async function assertDashboardAccessibility(role) {
   await page.locator('.events-table .event-name-cell p').first().waitFor()
   const accountMenu = page.locator('.workspace-toolbar-account summary')
   await accountMenu.waitFor()
-  assert.match(await accountMenu.ariaSnapshot(), new RegExp(`Alex Morgan ${role} account menu`))
+  const session = await page.context().newCDPSession(page)
+  const desktop = page.viewportSize()
+  try {
+    for (const width of [desktop.width, 320]) {
+      await page.setViewportSize({ width, height: desktop.height })
+      const { root } = await session.send('DOM.getDocument')
+      const { nodeId } = await session.send('DOM.querySelector', {
+        nodeId: root.nodeId, selector: '.workspace-toolbar-account summary',
+      })
+      const { nodes } = await session.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })
+      assert.equal(nodes[0]?.ignored, false, `Account menu is exposed at ${width}px`)
+      assert.equal(nodes[0]?.name?.value, `Alex Morgan ${role} Account menu`)
+    }
+  } finally {
+    await page.setViewportSize(desktop)
+    await session.detach()
+  }
   if (!await page.evaluate(() => Boolean(window.axe))) {
     await page.addScriptTag({ path: fileURLToPath(import.meta.resolve('axe-core/axe.min.js')) })
   }

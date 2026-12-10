@@ -146,9 +146,10 @@ function WorkspaceToolbar({ profile, pathname, today, preview, openNavigation }:
               event.currentTarget.querySelector('summary')?.focus()
             }
           }}>
-          <summary aria-label={`${accountName} ${accountRole} account menu`}>
+          <summary>
             <span className="workspace-avatar toolbar-avatar" aria-hidden="true">{initialsFor(profile)}</span>
             <span className="workspace-toolbar-identity"><strong>{accountName}</strong><span>{accountRole}</span></span>
+            <span className="sr-only">Account menu</span>
             <Icon name="chevron-right" className="workspace-account-chevron" />
           </summary>
           <div className="workspace-toolbar-account-panel"><WorkspaceExit preview={preview} /></div>
