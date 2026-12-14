@@ -17,7 +17,8 @@ async function TicketContent({ params }: PageProps<'/tickets/[token]'>) {
   if (!UUID.test(token)) notFound()
 
   const supabase = await createClient()
-  const { data } = await supabase.rpc('get_ticket', { p_token: token })
+  const { data, error: ticketError } = await supabase.rpc('get_ticket', { p_token: token })
+  if (ticketError) throw new Error('Could not load ticket.')
   const ticket = data?.[0]
   if (!ticket) {
     const { data: cancelled, error } = await supabase.rpc('ticket_cancelled', { p_token: token })
@@ -47,7 +48,7 @@ async function TicketContent({ params }: PageProps<'/tickets/[token]'>) {
         {ticket.attended && <p className="alert-success">Checked in. Enjoy the event!</p>}
       </div>
       <p className="text-center text-sm text-muted">Bookmark this page or screenshot the QR code to show at the door.</p>
-      {!ticket.attended && new Date(ticket.starts_at).getTime() > Date.now() && (
+      {!ticket.attended && new Date(ticket.starts_at) > new Date() && (
         <details className="card">
           <summary>Cancel ticket</summary>
           <p>This releases your seat and permanently disables your QR code.</p>
