@@ -34,3 +34,12 @@ export async function register(eventId: number, _prev: RegisterState, formData: 
 
   redirect(`/tickets/${token}`)
 }
+
+export async function joinWaitlist(eventId: number, _prev: RegisterState, form: FormData): Promise<RegisterState> {
+  const db = await createPublicClient()
+  const { data, error } = await db.rpc('join_waitlist', {
+    p_event_id: eventId, p_name: String(form.get('name') ?? ''), p_email: String(form.get('email') ?? ''),
+  })
+  if (error || !data) return { error: error?.message ?? 'Could not join the waitlist.' }
+  redirect('/tickets/waitlist/' + data)
+}
