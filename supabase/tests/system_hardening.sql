@@ -138,3 +138,33 @@ begin
   assert not has_table_privilege('anon','public.events','TRUNCATE'), 'No public TRUNCATE';
 end; $$;
 reset role;
+
+-- A separate one-seat fixture checks replay, ordering, expiry, and private mail access.
+do $$
+declare eid bigint; vid bigint; owner_id uuid; first_ticket uuid; a uuid; b uuid; replacement uuid;
+begin
+  select value::uuid into owner_id from lineup_review_context where key='organizer';
+  insert into public.venues(name,capacity) values ('Waitlist QA',1) returning id into vid;
+  insert into public.events(organizer_id,venue_id,name,starts_at,ends_at,objectives,status,submitter_phone)
+    values(owner_id,vid,'Waitlist QA',now()+interval '3 days',now()+interval '4 days','Queue checks','approved','fixture') returning id into eid;
+  first_ticket:=public.register_for_event(eid,'Ticket holder','first@example.com');
+  a:=public.join_waitlist(eid,'First waiting','a@example.com');
+  b:=public.join_waitlist(eid,'Second waiting','b@example.com');
+  assert public.claim_offer(a) is null;
+  assert public.cancel_ticket(first_ticket)='cancelled';
+  assert public.cancel_ticket(first_ticket)='cancelled';
+  assert public.ticket_cancelled(first_ticket) and not exists(select from public.get_ticket(first_ticket));
+  assert public.seats_left(eid)=0;
+  assert (select state='offered' from public.waitlist_status(a));
+  assert (select state='waiting' from public.waitlist_status(b));
+  assert exists(select from public.pending_waitlist_mail() m where m.token=a);
+  perform public.mark_offer_sent(a);
+  assert not exists(select from public.pending_waitlist_mail() m where m.token=a);
+  update lineup_private.waitlist set deadline=now()-interval '1 minute' where token=a;
+  assert public.claim_offer(a) is null;
+  assert (select state='offered' from public.waitlist_status(b));
+  replacement:=public.claim_offer(b);
+  assert replacement is not null and replacement=public.claim_offer(b);
+  assert public.seats_left(eid)=0;
+  assert not has_function_privilege('anon','public.pending_waitlist_mail()','EXECUTE');
+end; $$;

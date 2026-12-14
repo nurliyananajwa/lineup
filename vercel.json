@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/waitlist-offers",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}

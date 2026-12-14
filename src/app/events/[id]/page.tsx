@@ -8,7 +8,7 @@ import RegisterForm from '@/components/RegisterForm'
 import { getProfile } from '@/lib/auth'
 import { createPublicClient } from '@/lib/supabase/public'
 import { getEventWithGuests, getPublicEventWithGuests, parseId } from '@/lib/queries'
-import { register } from './actions'
+import { register, joinWaitlist } from './actions'
 
 async function PublicEventContent({ params }: PageProps<'/events/[id]'>) {
   await connection() // "has it started yet?" depends on the current time
@@ -42,7 +42,7 @@ async function PublicEventContent({ params }: PageProps<'/events/[id]'>) {
         ) : started ? (
           <p className="font-medium">This event has already started.</p>
         ) : (seatsLeft ?? 0) <= 0 ? (
-          <p className="font-medium">This event is full.</p>
+          <><p className="font-medium">This event is full.</p><RegisterForm waitlist action={joinWaitlist.bind(null, event.id)} /></>
         ) : (
           <>
             <div>

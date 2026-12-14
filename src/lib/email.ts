@@ -81,3 +81,14 @@ export async function sendTicketEmail(opts: {
   await send(to, `Your ticket: ${event.name}`,
     layout('You’re in!', body, { href: `${siteUrl()}/tickets/${token}`, label: 'Open my ticket' }))
 }
+
+export async function sendWaitlistOffer(offer: { token: string; email: string; event_name: string; deadline: string }) {
+  if (!resend) throw new Error('Email delivery is not configured.')
+  const { error } = await resend.emails.send({
+    from, to: offer.email, subject: 'A seat is available: ' + offer.event_name,
+    html: layout('A seat is available', '<p>Your seat for ' + esc(offer.event_name) +
+      ' is reserved until ' + esc(new Date(offer.deadline).toUTCString()) + '.</p>',
+      { href: siteUrl() + '/tickets/waitlist/' + offer.token, label: 'Claim my seat' }),
+  }, { idempotencyKey: 'waitlist-' + offer.token })
+  if (error) throw new Error('Offer delivery failed.')
+}

@@ -148,6 +148,13 @@ export type Database = {
     }
     Views: { [_ in never]: never }
     Functions: {
+      cancel_ticket: { Args: { p_token: string }; Returns: string }
+      ticket_cancelled: { Args: { p_token: string }; Returns: boolean }
+      claim_offer: { Args: { p_token: string }; Returns: string | null }
+      join_waitlist: { Args: { p_event_id: number; p_name: string; p_email: string }; Returns: string }
+      waitlist_status: { Args: { p_token: string }; Returns: { state: string; deadline: string | null; event_name: string }[] }
+      pending_waitlist_mail: { Args: Record<string, never>; Returns: { token: string; email: string; event_name: string; deadline: string }[] }
+      mark_offer_sent: { Args: { p_token: string }; Returns: undefined }
       save_event_with_guests: {
         Args: { p_event_id: number | null; p_event: Json; p_guests: Json; p_submit: boolean }
         Returns: number

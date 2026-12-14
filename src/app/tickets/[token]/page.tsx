@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { cancelTicket } from './actions'
 import QRCode from 'qrcode'
 import Loading from '@/components/Loading'
 import { createClient } from '@/lib/supabase/server'
@@ -16,9 +17,15 @@ async function TicketContent({ params }: PageProps<'/tickets/[token]'>) {
   if (!UUID.test(token)) notFound()
 
   const supabase = await createClient()
-  const { data } = await supabase.rpc('get_ticket', { p_token: token })
+  const { data, error: ticketError } = await supabase.rpc('get_ticket', { p_token: token })
+  if (ticketError) throw new Error('Could not load ticket.')
   const ticket = data?.[0]
-  if (!ticket) notFound()
+  if (!ticket) {
+    const { data: cancelled, error } = await supabase.rpc('ticket_cancelled', { p_token: token })
+    if (error) throw new Error('Could not load ticket.')
+    if (cancelled) return <section className="card"><h1>Ticket cancelled</h1><p>This QR code is no longer valid.</p></section>
+    notFound()
+  }
 
   // The QR code holds the token. In v2, organizers scan it at the door to mark attendance.
   const qr = await QRCode.toDataURL(token, { width: 280, margin: 1 })
@@ -41,6 +48,15 @@ async function TicketContent({ params }: PageProps<'/tickets/[token]'>) {
         {ticket.attended && <p className="alert-success">Checked in. Enjoy the event!</p>}
       </div>
       <p className="text-center text-sm text-muted">Bookmark this page or screenshot the QR code to show at the door.</p>
+      {!ticket.attended && new Date(ticket.starts_at) > new Date() && (
+        <details className="card">
+          <summary>Cancel ticket</summary>
+          <p>This releases your seat and permanently disables your QR code.</p>
+          <form action={cancelTicket.bind(null, token)}>
+            <button className="btn-primary" type="submit">Confirm cancellation</button>
+          </form>
+        </details>
+      )}
       <p className="text-center"><Link href={`/events/${ticket.event_id}`} className="link text-sm">Back to the event</Link></p>
     </div>
   )
