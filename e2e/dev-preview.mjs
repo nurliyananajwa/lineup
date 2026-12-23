@@ -73,8 +73,8 @@ try {
     })
     throw new Error(`Landing navigation theme did not apply: ${JSON.stringify(diagnostics)}`, { cause: error })
   })
-  const featured = page.getByRole('region', { name: 'Featured events', exact: true })
-  const gallery = featured.getByRole('list', { name: 'Featured event posters' })
+  const featured = page.getByRole('region', { name: 'Upcoming events', exact: true })
+  const gallery = featured.getByRole('list', { name: 'Upcoming events', exact: true })
   const cards = gallery.getByRole('listitem')
   await cards.last().waitFor({ state: 'attached' })
   assert.equal(await cards.count(), 24)
@@ -94,37 +94,27 @@ try {
   await featured.getByRole('button', { name: 'All 24', exact: true }).click()
   assert.equal(await cards.count(), 24)
 
-  const entering = cards.nth(4).getByTestId('landing-poster')
-  await entering.evaluate(node => {
-    const poster = node.parentElement.getBoundingClientRect()
-    window.scrollTo({ top: scrollY + poster.top - innerHeight * .9, behavior: 'instant' })
-  })
-  await page.waitForFunction(() => {
-    const poster = document.querySelectorAll('[data-testid="landing-poster"]')[4]
-    const transform = new DOMMatrixReadOnly(getComputedStyle(poster).transform)
-    return transform.m23 > .25 && transform.m42 > 16
-  })
-  await entering.evaluate(node => {
-    const poster = node.parentElement.getBoundingClientRect()
-    window.scrollTo({ top: scrollY + poster.top - innerHeight * .35, behavior: 'instant' })
-  })
-  await page.waitForFunction(() => {
-    const poster = document.querySelectorAll('[data-testid="landing-poster"]')[4]
-    const transform = new DOMMatrixReadOnly(getComputedStyle(poster).transform)
-    return Math.abs(transform.m23) < .01 && Math.abs(transform.m42) < 1
-  })
-  await entering.evaluate(node => {
-    const poster = node.parentElement.getBoundingClientRect()
-    window.scrollTo({ top: scrollY + poster.top + poster.height * .7, behavior: 'instant' })
-  })
-  await page.waitForFunction(() => {
-    const poster = document.querySelectorAll('[data-testid="landing-poster"]')[4]
-    const transform = new DOMMatrixReadOnly(getComputedStyle(poster).transform)
-    return transform.m23 < -.25 && transform.m42 < -16
-  })
+  // The canvas paints the list, and the real links stay lined up on top of it.
+  const drawn = value => page.waitForFunction(value => document.querySelector('#events')?.dataset.drawn === value, value)
+  await drawn('true')
+  await cards.nth(4).evaluate(node => window.scrollTo({ top: scrollY + node.getBoundingClientRect().top - innerHeight * .45, behavior: 'instant' }))
+  await page.waitForFunction(() => !document.querySelector('#events ul').style.transform)
+  await featured.getByRole('button', { name: /^Preview event: / }).nth(4).click()
+  await page.getByRole('dialog').getByText('Sample event').waitFor()
+  await page.keyboard.press('Escape')
+  await music.click()
+  assert.ok((await cards.nth(0).boundingBox()).y > 0, 'Filtering returns to the start of the list')
+  await featured.getByRole('button', { name: 'All 24', exact: true }).click()
+
+  // Reduced motion, a lost context and missing WebGL all fall back to the plain list.
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  assert.equal(await entering.evaluate(node => getComputedStyle(node).animationName), 'none')
+  await drawn('false')
+  assert.equal(await featured.locator('canvas').count(), 0)
+  assert.equal(await cards.nth(0).locator('h3').evaluate(node => getComputedStyle(node.parentElement).opacity), '1')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await drawn('true')
+  await featured.locator('canvas').evaluate(node => node.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+  await drawn('false')
   await page.setViewportSize({ width: 390, height: 844 })
   const mobileFirst = await cards.nth(0).boundingBox()
   const mobileSecond = await cards.nth(1).boundingBox()
